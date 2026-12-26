@@ -1,318 +1,238 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#102544">
-  <title>SUZA SBAC | Live QR Scanner</title>
-
+  <title>SUZA SBAC | Secure QR Scanner</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-
   <style>
-    :root {
-      --navy: #102544;
-      --navy2: #18385f;
-      --gold: #d5ad55;
-      --bg: #f3f6fa;
-      --white: #fff;
-      --text: #172b45;
-      --muted: #6b7c91;
-      --danger: #b42318;
-      --success: #16834a;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: Arial, sans-serif;
-      padding: 20px;
-    }
-
-    .container {
-      max-width: 520px;
-      margin: 25px auto;
-      background: var(--white);
-      border-radius: 18px;
-      overflow: hidden;
-      box-shadow: 0 8px 30px rgba(16,37,68,.12);
-    }
-
-    .header {
-      background: var(--navy);
-      color: white;
-      text-align: center;
-      padding: 25px 18px;
-      border-bottom: 4px solid var(--gold);
-    }
-
-    .header h2 {
-      margin: 0 0 8px;
-      font-size: 21px;
-    }
-
-    .header p {
-      margin: 0;
-      font-size: 13px;
-      color: #dce5f0;
-    }
-
-    .content { padding: 20px; }
-
-    #reader {
-      width: 100%;
-      overflow: hidden;
-      border-radius: 12px;
-      background: #101820;
-    }
-
-    .message {
-      margin-top: 15px;
-      padding: 12px;
-      border-radius: 9px;
-      background: #edf2f7;
-      color: var(--text);
-      font-size: 14px;
-      line-height: 1.5;
-      overflow-wrap: anywhere;
-    }
-
-    .message.error {
-      background: #fff0ef;
-      color: var(--danger);
-    }
-
-    .message.success {
-      background: #eaf8ef;
-      color: var(--success);
-    }
-
-    button {
-      width: 100%;
-      border: 0;
-      border-radius: 9px;
-      padding: 14px;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-      margin-top: 12px;
-    }
-
-    #startBtn {
-      background: var(--navy);
-      color: white;
-    }
-
-    #stopBtn {
-      background: #e8edf3;
-      color: var(--navy);
-    }
-
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    .privacy {
-      text-align: center;
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1.6;
-      margin-top: 17px;
-    }
+    body{margin:0;padding:22px;font-family:Arial,sans-serif;background:#f3f6fa;color:#24364b}
+    .card{max-width:560px;margin:25px auto;background:#fff;padding:24px;border-radius:14px;border:1px solid #e1e7ef;box-shadow:0 8px 28px #10254412}
+    h2{color:#102544;margin-top:0}
+    p{font-size:14px;line-height:1.6}
+    button{border:0;border-radius:8px;padding:12px 16px;margin:5px 4px 5px 0;background:#102544;color:#fff;font-weight:bold;cursor:pointer}
+    button.secondary{background:#d6ad45;color:#102544}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    #reader{width:100%;margin-top:18px}
+    #message{padding:12px;border-radius:8px;background:#eef3f8;min-height:24px;white-space:pre-wrap;overflow-wrap:anywhere}
+    input[type=file]{display:block;margin:12px 0}
+    .small{font-size:12px;color:#68788c}
   </style>
 </head>
-
 <body>
-  <main class="container">
-    <header class="header">
-      <h2>SUZA SBAC</h2>
-      <p>Official Live QR Attendance Scanner</p>
-    </header>
+  <main class="card">
+    <h2>SUZA SBAC — Permanent QR Scanner</h2>
+    <p>Use this page to scan a permanent SBAC member QR code. Only the opaque QR token will be returned to the authorized SBAC dashboard.</p>
 
-    <section class="content">
-      <div id="reader"></div>
+    <div id="message" aria-live="polite">Preparing secure scanner…</div>
 
-      <div id="message" class="message">
-        Ready to scan. Press Start Camera.
-      </div>
-
+    <p>
       <button id="startBtn" type="button">Start Camera</button>
-      <button id="stopBtn" type="button" disabled>Stop Camera</button>
+      <button id="stopBtn" class="secondary" type="button" disabled>Stop Camera</button>
+    </p>
 
-      <p class="privacy">
-        This scanner reads an opaque QR token only.
-        It does not access membership records, accounts or databases.
-      </p>
-    </section>
+    <div id="reader"></div>
+
+    <hr>
+
+    <label for="qrPhoto"><b>Scan QR from a photo</b></label>
+    <input id="qrPhoto" type="file" accept="image/*">
+    <button id="photoBtn" type="button" class="secondary">Scan Photo</button>
+
+    <p class="small">This page does not access the SBAC database and does not receive your dashboard login session.</p>
   </main>
 
 <script>
-(() => {
+(function(){
   "use strict";
 
+  const GITHUB_ORIGIN = "https://accclubsuza-sbac.github.io";
   const params = new URLSearchParams(location.search);
-  const returnOrigin = params.get("returnOrigin");
+  const nonce = params.get("nonce") || "";
+  const returnOrigin = params.get("returnOrigin") || "";
 
   const message = document.getElementById("message");
   const startBtn = document.getElementById("startBtn");
   const stopBtn = document.getElementById("stopBtn");
+  const photoBtn = document.getElementById("photoBtn");
+  const photoInput = document.getElementById("qrPhoto");
 
   let scanner = null;
-  let scanning = false;
-  let completed = false;
+  let sending = false;
 
-  function showMessage(text, type) {
+  function setMessage(text){
     message.textContent = text;
-    message.className = "message" + (type ? " " + type : "");
   }
 
-  function validReturnOrigin(value) {
-    try {
-      const url = new URL(value);
-      return url.protocol === "https:" &&
-        (url.hostname === "script.google.com" ||
-         url.hostname.endsWith(".googleusercontent.com"));
-    } catch (e) {
+  function validReturnOrigin(value){
+    try{
+      const u = new URL(value);
+      if(u.protocol !== "https:") return false;
+
+      return (
+        u.hostname === "script.google.com" ||
+        u.hostname.endsWith(".googleusercontent.com")
+      );
+    }catch(e){
       return false;
     }
   }
 
-  function validToken(value) {
-    return typeof value === "string" &&
-      /^[a-fA-F0-9]{64}$/.test(value.trim());
+  function validToken(value){
+    return /^[a-f0-9]{64}$/i.test(String(value || "").trim());
   }
 
-  async function stopCamera() {
-    if (scanner && scanning) {
-      try {
-        await scanner.stop();
-      } catch (e) {
-        console.warn("Camera stop:", e);
-      }
-    }
+  function sendToken(raw){
+    if(sending) return;
 
-    scanning = false;
-    stopBtn.disabled = true;
-    startBtn.disabled = false;
-  }
+    const qrToken = String(raw || "").trim();
 
-  async function onScanSuccess(decodedText) {
-    if (completed) return;
-
-    const token = String(decodedText || "").trim();
-
-    if (!validToken(token)) {
-      showMessage(
-        "QR detected, but it is not a valid SBAC QR token.",
-        "error"
-      );
+    if(!validToken(qrToken)){
+      setMessage("QR format is not recognized. Scan an official SBAC permanent QR.");
       return;
     }
 
-    if (!window.opener || window.opener.closed) {
-      showMessage("The original dashboard is no longer available.", "error");
+    if(!window.opener || window.opener.closed){
+      setMessage("The SBAC dashboard window is unavailable. Close this page and start the scanner from the dashboard again.");
       return;
     }
 
-    if (!validReturnOrigin(returnOrigin)) {
-      showMessage("Invalid dashboard return address.", "error");
+    if(!nonce || !validReturnOrigin(returnOrigin)){
+      setMessage("The scanner launch could not be authenticated. Reopen it from the official SBAC dashboard.");
       return;
     }
 
-    completed = true;
-    showMessage("QR scanned. Sending token to dashboard...", "success");
+    sending = true;
+    setMessage("QR scanned. Returning the token to the SBAC dashboard…");
 
-    await stopCamera();
-
-    try {
+    try{
       window.opener.postMessage({
         type: "SBAC_QR_SCAN_RESULT",
-        token: token
+        nonce: nonce,
+        qrToken: qrToken
       }, returnOrigin);
 
-      showMessage("Token sent. Closing scanner...", "success");
-
-      setTimeout(() => window.close(), 700);
-    } catch (error) {
-      completed = false;
-      showMessage("Could not send token to dashboard.", "error");
+      stopCamera().finally(function(){
+        setTimeout(function(){
+          window.close();
+          setMessage("Token sent. You may close this tab if it remains open.");
+        }, 350);
+      });
+    }catch(e){
+      sending = false;
+      setMessage("Unable to return the QR token to the dashboard.");
     }
   }
 
-  async function startCamera() {
-    if (scanning || completed) return;
+  async function stopCamera(){
+    if(!scanner) return;
 
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      showMessage(
-        "Camera requires a secure HTTPS connection and browser support.",
-        "error"
-      );
+    const current = scanner;
+    scanner = null;
+
+    try{
+      if(current.isScanning) await current.stop();
+      await current.clear();
+    }catch(e){
+      console.warn("SBAC scanner stop:", e);
+    }
+
+    stopBtn.disabled = true;
+  }
+
+  async function startCamera(){
+    if(scanner) await stopCamera();
+
+    if(!window.isSecureContext){
+      setMessage("Camera access requires HTTPS.");
       return;
     }
 
-    if (!window.opener || window.opener.closed) {
-      showMessage("Open this scanner from the SBAC dashboard.", "error");
+    if(!window.Html5Qrcode){
+      setMessage("QR library did not load. Check your internet connection and reload this page.");
       return;
     }
 
-    if (!validReturnOrigin(returnOrigin)) {
-      showMessage("Invalid dashboard return address.", "error");
-      return;
-    }
-
-    if (typeof Html5Qrcode === "undefined") {
-      showMessage("QR scanning library could not be loaded.", "error");
-      return;
-    }
-
-    startBtn.disabled = true;
-    showMessage("Requesting camera permission...");
-
-    try {
+    try{
       scanner = new Html5Qrcode("reader");
+      setMessage("Requesting camera permission…");
 
       await scanner.start(
-        { facingMode: "environment" },
+        {facingMode:"environment"},
         {
-          fps: 10,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1
+          fps:10,
+          qrbox:{width:250,height:250},
+          aspectRatio:1
         },
-        onScanSuccess,
-        () => {}
+        function(decodedText){
+          sendToken(decodedText);
+        },
+        function(){
+          // Ignore normal frames without a QR code.
+        }
       );
 
-      scanning = true;
       stopBtn.disabled = false;
-      showMessage("Camera active. Point it at an SBAC QR code.", "success");
-
-    } catch (error) {
+      setMessage("Camera active. Point it at an SBAC permanent QR code.");
+    }catch(e){
       scanner = null;
-      scanning = false;
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
+      console.error(e);
+      setMessage("Unable to start camera: " + (e.message || String(e)));
+    }
+  }
 
-      showMessage(
-        "Camera could not start: " +
-        (error && error.message ? error.message : String(error)),
-        "error"
-      );
+  async function scanPhoto(){
+    const file = photoInput.files && photoInput.files[0];
+
+    if(!file){
+      setMessage("Choose a QR photo first.");
+      return;
+    }
+
+    if(!window.Html5Qrcode){
+      setMessage("QR library is unavailable. Reload the page.");
+      return;
+    }
+
+    try{
+      if(scanner) await stopCamera();
+
+      scanner = new Html5Qrcode("reader");
+      setMessage("Reading QR photo…");
+
+      const decoded = await scanner.scanFile(file, true);
+      sendToken(decoded);
+    }catch(e){
+      console.error(e);
+      setMessage("Could not read a valid QR code from this photo.");
+      if(scanner) await stopCamera();
     }
   }
 
   startBtn.addEventListener("click", startCamera);
-
-  stopBtn.addEventListener("click", async () => {
-    await stopCamera();
-    showMessage("Camera stopped.");
+  stopBtn.addEventListener("click", function(){
+    stopCamera();
+    setMessage("Camera stopped.");
   });
+  photoBtn.addEventListener("click", scanPhoto);
 
-  window.addEventListener("beforeunload", () => {
-    if (scanner && scanning) scanner.stop().catch(() => {});
+  if(!nonce || !validReturnOrigin(returnOrigin)){
+    startBtn.disabled = true;
+    photoBtn.disabled = true;
+    setMessage("Open this scanner from the official SBAC dashboard. Direct access is not authorized.");
+  }else if(!window.opener){
+    startBtn.disabled = true;
+    photoBtn.disabled = true;
+    setMessage("No dashboard connection was detected. Close this tab and reopen the scanner from the dashboard.");
+  }else{
+    setMessage("Scanner ready. Start the camera when you are ready.");
+  }
+
+  window.addEventListener("beforeunload", function(){
+    if(scanner && scanner.isScanning){
+      scanner.stop().catch(function(){});
+    }
   });
 })();
 </script>
